@@ -1,0 +1,9 @@
+{
+  "name": "非即時雙人大老二",
+  "short_name": "雙人大老二",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#10b981",
+  "description": "隨時開局、隨時離開、支援推播喚醒的雙人大老二對戰"
+}

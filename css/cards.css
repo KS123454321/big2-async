@@ -1,0 +1,60 @@
+.cards-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.my-hand-cards {
+  min-height: 96px;
+  padding: 12px 4px 4px;
+  gap: 4px;
+}
+
+.poker-card {
+  width: 54px;
+  height: 78px;
+  background: #ffffff;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5px 6px;
+  font-weight: 800;
+  user-select: none;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  position: relative;
+}
+
+.poker-card.red { color: #dc2626; }
+.poker-card.black { color: #0f172a; }
+
+.poker-card .card-rank { font-size: 1.05rem; line-height: 1; }
+.poker-card .card-suit-small { font-size: 0.85rem; line-height: 1; }
+.poker-card .card-suit-center { font-size: 1.45rem; align-self: center; line-height: 1; }
+
+.my-hand-cards .poker-card:hover {
+  transform: translateY(-6px);
+}
+
+.my-hand-cards .poker-card.selected {
+  transform: translateY(-16px);
+  border: 2px solid var(--my-theme-color);
+  box-shadow: 0 8px 16px rgba(16, 185, 129, 0.45);
+}
+
+.played-cards .poker-card {
+  width: 50px;
+  height: 72px;
+  cursor: default;
+}
+
+@media (max-width: 480px) {
+  .poker-card { width: 44px; height: 66px; padding: 4px; }
+  .poker-card .card-rank { font-size: 0.9rem; }
+  .poker-card .card-suit-center { font-size: 1.2rem; }
+}
