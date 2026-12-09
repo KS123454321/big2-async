@@ -119,6 +119,10 @@ BEGIN
             -- 若為單人空房，或雙方皆已移除，直接物理刪除釋放空間
             IF (v_game.player2_id IS NULL AND v_new_p1_hidden) OR (v_new_p1_hidden AND v_new_p2_hidden) THEN
                 UPDATE public.games SET next_game_id = NULL WHERE next_game_id = v_gid;
+                UPDATE public.games SET next_game_id = NULL WHERE id = v_gid;
+                DELETE FROM public.game_hands WHERE game_id = v_gid;
+                DELETE FROM public.game_moves WHERE game_id = v_gid;
+                DELETE FROM public.game_messages WHERE game_id = v_gid;
                 DELETE FROM public.games WHERE id = v_gid;
             ELSE
                 UPDATE public.games SET
