@@ -53,6 +53,22 @@
   cursor: default;
 }
 
+/* 結算畫面公開手牌與海底牌的精巧尺寸 */
+.mini-cards {
+  justify-content: flex-start;
+  gap: 4px;
+}
+.mini-cards .poker-card {
+  width: 34px;
+  height: 50px;
+  padding: 3px;
+  border-radius: 5px;
+  cursor: default;
+}
+.mini-cards .poker-card .card-rank { font-size: 0.78rem; }
+.mini-cards .poker-card .card-suit-small { display: none; }
+.mini-cards .poker-card .card-suit-center { font-size: 0.95rem; }
+
 @media (max-width: 480px) {
   .poker-card { width: 44px; height: 66px; padding: 4px; }
   .poker-card .card-rank { font-size: 0.9rem; }

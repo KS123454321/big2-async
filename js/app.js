@@ -7,6 +7,7 @@ import { initLobby, loadMyGames } from './ui/lobby.js';
 import { initProfileModal } from './ui/profileModal.js';
 import { initTable, applySnapshotToTable } from './ui/table.js';
 import { initChat, renderChatHistory, appendChatMessage } from './ui/chat.js';
+import { aiGame } from './core/ai.js';
 
 function showToast(msg) {
   const container = document.getElementById('toast-container');
@@ -23,6 +24,7 @@ function switchView(viewName) {
 }
 
 async function enterLobby() {
+  aiGame.active = false;
   realtime.unsubscribe();
   polling.stop();
   store.resetTableState(null);
@@ -30,11 +32,36 @@ async function enterLobby() {
   await loadMyGames(enterGame, showToast);
 }
 
+function startAIGame() {
+  realtime.unsubscribe();
+  polling.stop();
+  aiGame.active = true;
+  aiGame.reset();
+  store.resetTableState('local-ai');
+  switchView('table');
+
+  const badge = document.getElementById('conn-badge');
+  badge.textContent = '● 單機 AI';
+  badge.className = 'conn-badge online';
+
+  const snap = aiGame.getSnapshot();
+  applySnapshotToTable(snap);
+  renderChatHistory(snap.messages);
+
+  // 若機器人拿到最小牌先出，自動執行第一手
+  if (snap.game.current_turn === aiGame.aiProfile.id) {
+    setTimeout(() => {
+      if (aiGame.active) applySnapshotToTable(aiGame.executeAITurn());
+    }, 650);
+  }
+}
+
 async function enterGame(gameId) {
+  aiGame.active = false;
   store.resetTableState(gameId);
   switchView('table');
 
-  // 1. 取得完整初始快照 (包含私密手牌與聊天紀錄)
+  // 1. 取得完整初始快照 (包含私密手牌、聊天紀錄，若已結束則含對手牌與海底牌)
   try {
     const snapshot = await rpc('sync_game_state', {
       p_game_id: gameId,
@@ -52,7 +79,6 @@ async function enterGame(gameId) {
   // 2. 第一層：啟動 Supabase Realtime WebSocket 訂閱
   realtime.subscribeGame(gameId, {
     onGameChange: () => {
-      // 收到狀態變更通知時，呼叫安全快照同步 (確保同時取得最新手牌狀態)
       polling.tick(true);
     },
     onChatMessage: (msg) => {
@@ -72,10 +98,9 @@ async function enterGame(gameId) {
 }
 
 async function bootstrap() {
-  // 初始化服務與各 UI 模組
   registerServiceWorker();
   initProfileModal(showToast);
-  initLobby({ onEnterGame: enterGame, showToast });
+  initLobby({ onEnterGame: enterGame, onStartAI: startAIGame, showToast });
   initTable({ onBackLobby: enterLobby, onSwitchGame: enterGame, showToast });
   initChat(showToast);
 
@@ -91,9 +116,10 @@ async function bootstrap() {
     }
   });
 
-  // 視窗切回前景時，立即補齊遺漏動作 (斷線重連或手機切出再切回)
+  // 視窗切回前景時，立即補齊遺漏動作
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      if (aiGame.active) return;
       if (store.currentGameId) {
         polling.tick(true);
       } else {

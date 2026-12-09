@@ -32,7 +32,10 @@
   <main id="view-lobby" class="container view active">
     <section class="hero-actions card-panel">
       <div class="action-group">
-        <button id="btn-create-room" class="btn btn-primary btn-lg">➕ 建立新牌局</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btn-create-room" class="btn btn-primary btn-lg">➕ 建立新牌局</button>
+          <button id="btn-start-ai" class="btn btn-secondary btn-lg">🤖 單人 AI 對戰</button>
+        </div>
         <div class="join-box">
           <input type="text" id="input-room-code" maxlength="6" placeholder="輸入 6 碼房間號" />
           <button id="btn-join-room" class="btn btn-secondary">加入房間</button>
@@ -43,7 +46,13 @@
     <section class="my-games-section">
       <div class="section-header">
         <h2>我的牌局列表</h2>
-        <button id="btn-refresh-lobby" class="btn btn-sm btn-ghost">🔄 重新整理</button>
+        <div class="lobby-batch-controls">
+          <label class="select-all-label" id="wrap-select-all">
+            <input type="checkbox" id="chk-select-all" /> 全選
+          </label>
+          <button id="btn-batch-remove" class="btn btn-sm btn-danger hidden">🗑️ 移除選取 (<span id="selected-count">0</span>)</button>
+          <button id="btn-refresh-lobby" class="btn btn-sm btn-ghost">🔄 重新整理</button>
+        </div>
       </div>
       <div id="games-list" class="games-grid">
         <div class="empty-state">正在載入你的牌局...</div>
@@ -103,11 +112,23 @@
         <div id="last-played-cards" class="cards-row played-cards"></div>
       </div>
 
-      <!-- 結算面板 -->
-      <div id="result-panel" class="overlay-card hidden">
+      <!-- 結算面板 (含對手剩餘手牌與海底 18 張牌公開) -->
+      <div id="result-panel" class="overlay-card result-wide hidden">
         <h2 id="result-title">牌局結束</h2>
         <p id="result-desc" class="result-desc"></p>
         <div id="result-score-box" class="score-box"></div>
+        
+        <div class="reveal-section">
+          <div class="reveal-block">
+            <div class="reveal-title">對手剩餘手牌 (<span id="reveal-opp-count">0</span> 張)</div>
+            <div id="reveal-opp-cards" class="cards-row mini-cards"></div>
+          </div>
+          <div class="reveal-block">
+            <div class="reveal-title">海底未發出的牌 (<span id="reveal-undealt-count">18</span> 張)</div>
+            <div id="reveal-undealt-cards" class="cards-row mini-cards"></div>
+          </div>
+        </div>
+
         <div class="result-actions">
           <button id="btn-rematch" class="btn btn-primary btn-lg">🔄 再來一局（換下一局）</button>
           <button id="btn-result-lobby" class="btn btn-secondary">返回大廳</button>

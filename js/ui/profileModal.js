@@ -49,6 +49,12 @@ export function initProfileModal(showToast) {
     selectedColor = store.profile.theme_color;
     renderPickers();
     modal.classList.remove('hidden');
+    // 開啟設定後自動跳轉對焦到名稱輸入框並全選方便修改
+    setTimeout(() => {
+      inputName.focus();
+      inputName.select();
+      inputName.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
   });
 
   btnCancel.addEventListener('click', () => modal.classList.add('hidden'));
