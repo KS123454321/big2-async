@@ -84,6 +84,7 @@ BEGIN
 
             -- 若為尚未開始 (waiting) 且只有房主一人，直接刪除該筆房間釋放資料庫空間
             IF v_game.status = 'waiting' AND v_game.player2_id IS NULL AND v_game.player1_id = p_player_id THEN
+                UPDATE public.games SET next_game_id = NULL WHERE next_game_id = v_gid;
                 DELETE FROM public.games WHERE id = v_gid;
             ELSE
                 -- 若為尚未開始且 player2 離開，將 player2 清空讓房主可繼續等別人，同時對 player2 隱藏
