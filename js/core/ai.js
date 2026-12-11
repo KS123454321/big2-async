@@ -1,6 +1,5 @@
 import { store } from '../store.js';
 
-// 評估單張/組合牌型與權重 (與後端 PostgreSQL 規則完全一致)
 export function evaluateHand(cards) {
   const len = cards.length;
   if (![1, 2, 3, 5].includes(len)) {
@@ -78,6 +77,11 @@ class LocalAIGame {
     this.undealtCards = deck.slice(34, 52).sort((a, b) => a - b);
 
     const firstTurn = this.myCards[0] < this.aiCards[0] ? store.profile.id : this.aiProfile.id;
+    const nowIso = new Date().toISOString();
+
+    this.moves = [
+      { move_number: 1, player_id: firstTurn, action_type: 'start', created_at: nowIso }
+    ];
 
     this.game = {
       id: 'local-ai',
@@ -97,7 +101,8 @@ class LocalAIGame {
       winner_id: null,
       finish_reason: null,
       score_summary: null,
-      next_game_id: null
+      next_game_id: null,
+      updated_at: nowIso
     };
   }
 
@@ -111,6 +116,7 @@ class LocalAIGame {
       undealt_cards: this.game.status === 'finished' ? [...this.undealtCards] : null,
       player1: { ...store.profile },
       player2: { ...this.aiProfile },
+      moves: [...this.moves],
       messages: [
         {
           id: 'ai-welcome',
@@ -128,11 +134,19 @@ class LocalAIGame {
     }
 
     const isFreeTurn = this.game.last_play_by === store.profile.id || this.game.last_played_cards.length === 0;
+    const nowIso = new Date().toISOString();
 
     if (action === 'pass') {
       if (isFreeTurn) throw new Error('自由出牌回合不可喊過');
       this.game.current_turn = this.aiProfile.id;
       this.game.move_number += 1;
+      this.game.updated_at = nowIso;
+      this.moves.push({
+        move_number: this.game.move_number,
+        player_id: store.profile.id,
+        action_type: 'pass',
+        created_at: nowIso
+      });
       return this.getSnapshot();
     }
 
@@ -154,12 +168,23 @@ class LocalAIGame {
       }
     }
 
-    this.myCards = this.myCards.filter((c) => !cards.includes(c));
+    const sortedCards = [...cards].sort((a, b) => a - b);
+    this.myCards = this.myCards.filter((c) => !sortedCards.includes(c));
     this.game.player1_card_count = this.myCards.length;
     this.game.last_play_by = store.profile.id;
-    this.game.last_played_cards = [...cards].sort((a, b) => a - b);
+    this.game.last_played_cards = sortedCards;
     this.game.last_play_type = evalRes.type;
     this.game.move_number += 1;
+    this.game.updated_at = nowIso;
+
+    this.moves.push({
+      move_number: this.game.move_number,
+      player_id: store.profile.id,
+      action_type: 'play',
+      cards: sortedCards,
+      play_type: evalRes.type,
+      created_at: nowIso
+    });
 
     if (this.myCards.length === 0) {
       this.finishGame(store.profile.id, 'normal');
@@ -178,12 +203,12 @@ class LocalAIGame {
     const isFreeTurn = this.game.last_play_by === this.aiProfile.id || this.game.last_played_cards.length === 0;
     const minCard = Math.min(this.myCards[0] ?? 99, this.aiCards[0] ?? 99);
     const mustIncludeMin = this.game.move_number === 1;
+    const nowIso = new Date().toISOString();
 
     let chosenCards = null;
     const candidates = this.generateCombinations(this.aiCards);
 
     if (isFreeTurn) {
-      // 自由出牌：優先找包含最小牌的合法組合（五張 > 三條 > 對子 > 單張）
       for (const size of [5, 3, 2, 1]) {
         const validList = candidates[size].filter((c) => !mustIncludeMin || c.includes(minCard));
         if (validList.length > 0) {
@@ -203,6 +228,13 @@ class LocalAIGame {
     if (!chosenCards) {
       this.game.current_turn = store.profile.id;
       this.game.move_number += 1;
+      this.game.updated_at = nowIso;
+      this.moves.push({
+        move_number: this.game.move_number,
+        player_id: this.aiProfile.id,
+        action_type: 'pass',
+        created_at: nowIso
+      });
       return this.getSnapshot();
     }
 
@@ -213,6 +245,16 @@ class LocalAIGame {
     this.game.last_played_cards = chosenCards;
     this.game.last_play_type = evalRes.type;
     this.game.move_number += 1;
+    this.game.updated_at = nowIso;
+
+    this.moves.push({
+      move_number: this.game.move_number,
+      player_id: this.aiProfile.id,
+      action_type: 'play',
+      cards: chosenCards,
+      play_type: evalRes.type,
+      created_at: nowIso
+    });
 
     if (this.aiCards.length === 0) {
       this.finishGame(this.aiProfile.id, 'normal');
@@ -225,6 +267,15 @@ class LocalAIGame {
 
   surrender() {
     if (this.game.status === 'playing') {
+      const nowIso = new Date().toISOString();
+      this.game.move_number += 1;
+      this.game.updated_at = nowIso;
+      this.moves.push({
+        move_number: this.game.move_number,
+        player_id: store.profile.id,
+        action_type: 'surrender',
+        created_at: nowIso
+      });
       this.finishGame(this.aiProfile.id, 'surrender');
     }
     return this.getSnapshot();
@@ -248,10 +299,8 @@ class LocalAIGame {
 
   generateCombinations(hand) {
     const res = { 1: [], 2: [], 3: [], 5: [] };
-    // 1張
     hand.forEach((c) => res[1].push([c]));
 
-    // 按點數分組找對子、三條、鐵支
     const byRank = {};
     hand.forEach((c) => {
       const r = Math.floor(c / 4);
@@ -276,7 +325,6 @@ class LocalAIGame {
       }
     });
 
-    // 葫蘆
     triples.forEach((t) => {
       pairs.forEach((p) => {
         if (Math.floor(t[0] / 4) !== Math.floor(p[0] / 4)) {
@@ -285,7 +333,6 @@ class LocalAIGame {
       });
     });
 
-    // 順子與同花順
     for (let r = 0; r <= 8; r++) {
       if (byRank[r] && byRank[r + 1] && byRank[r + 2] && byRank[r + 3] && byRank[r + 4]) {
         const straight = [byRank[r][0], byRank[r + 1][0], byRank[r + 2][0], byRank[r + 3][0], byRank[r + 4][0]];

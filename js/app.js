@@ -28,6 +28,9 @@ async function enterLobby() {
   realtime.unsubscribe();
   polling.stop();
   store.resetTableState(null);
+  document.getElementById('chat-toast-bubble').classList.add('hidden');
+  document.getElementById('chat-drawer').classList.add('hidden');
+  document.getElementById('history-modal').classList.add('hidden');
   switchView('lobby');
   await loadMyGames(enterGame, showToast);
 }
@@ -48,7 +51,6 @@ function startAIGame() {
   applySnapshotToTable(snap);
   renderChatHistory(snap.messages);
 
-  // 若機器人拿到最小牌先出，自動執行第一手
   if (snap.game.current_turn === aiGame.aiProfile.id) {
     setTimeout(() => {
       if (aiGame.active) applySnapshotToTable(aiGame.executeAITurn());
@@ -61,7 +63,7 @@ async function enterGame(gameId) {
   store.resetTableState(gameId);
   switchView('table');
 
-  // 1. 取得完整初始快照 (包含私密手牌、聊天紀錄，若已結束則含對手牌與海底牌)
+  // 1. 取得完整初始快照 (包含私密手牌、歷史紀錄、聊天紀錄、結算牌堆)
   try {
     const snapshot = await rpc('sync_game_state', {
       p_game_id: gameId,

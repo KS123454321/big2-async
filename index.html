@@ -71,9 +71,25 @@
       </div>
       <div class="table-controls">
         <span id="conn-badge" class="conn-badge online" title="即時連線狀態">● 即時</span>
+        <button id="btn-toggle-history" class="btn btn-sm btn-outline">📜 紀錄</button>
         <button id="btn-toggle-chat" class="btn btn-sm btn-outline">💬 聊天 <span id="chat-unread-dot" class="dot hidden"></span></button>
         <button id="btn-surrender" class="btn btn-sm btn-danger hidden">🏳️ 投降</button>
       </div>
+    </div>
+
+    <!-- 新訊息浮動聊天氣泡 (可手動關閉，避免遮蔽畫面) -->
+    <div id="chat-toast-bubble" class="chat-toast-bubble hidden">
+      <div class="chat-bubble-body" id="chat-bubble-click-area">
+        <span class="avatar-circle chat-bubble-avatar" id="chat-bubble-avatar">💬</span>
+        <div class="chat-bubble-content">
+          <div class="chat-bubble-meta">
+            <strong id="chat-bubble-sender">對手</strong>
+            <span id="chat-bubble-time">剛剛</span>
+          </div>
+          <div class="chat-bubble-text" id="chat-bubble-text"></div>
+        </div>
+      </div>
+      <button id="btn-close-chat-bubble" class="chat-bubble-close" title="關閉氣泡">✕</button>
     </div>
 
     <!-- 對手資訊區 -->
@@ -131,7 +147,10 @@
 
         <div class="result-actions">
           <button id="btn-rematch" class="btn btn-primary btn-lg">🔄 再來一局（換下一局）</button>
-          <button id="btn-result-lobby" class="btn btn-secondary">返回大廳</button>
+          <div style="display:flex; gap:8px;">
+            <button id="btn-result-history" class="btn btn-outline" style="flex:1;">📜 觀看本局出牌紀錄</button>
+            <button id="btn-result-lobby" class="btn btn-secondary" style="flex:1;">返回大廳</button>
+          </div>
         </div>
         <p id="rematch-status-hint" class="hint-text"></p>
       </div>
@@ -164,6 +183,19 @@
       </form>
     </aside>
   </main>
+
+  <!-- 歷史出牌紀錄彈窗 -->
+  <div id="history-modal" class="modal hidden">
+    <div class="modal-content history-modal-content card-panel">
+      <div class="history-modal-header">
+        <h3>📜 本局出牌與動作紀錄</h3>
+        <button id="btn-close-history" class="btn btn-sm btn-ghost">✕</button>
+      </div>
+      <div id="history-list" class="history-list">
+        <div class="empty-state">尚無出牌紀錄</div>
+      </div>
+    </div>
+  </div>
 
   <!-- 個人化設定彈窗 (自訂名稱、圖示、顏色) -->
   <div id="profile-modal" class="modal hidden">

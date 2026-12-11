@@ -10,21 +10,39 @@ export function initChat(showToast) {
   const form = document.getElementById('chat-form');
   const input = document.getElementById('chat-input');
   const unreadDot = document.getElementById('chat-unread-dot');
+  const bubble = document.getElementById('chat-toast-bubble');
+  const bubbleClickArea = document.getElementById('chat-bubble-click-area');
+  const btnCloseBubble = document.getElementById('btn-close-chat-bubble');
+
+  function openChatDrawer() {
+    drawer.classList.remove('hidden');
+    unreadDot.classList.add('hidden');
+    bubble.classList.add('hidden');
+    scrollToBottom();
+    setTimeout(() => {
+      input.focus({ preventScroll: false });
+      input.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+  }
 
   btnToggle.addEventListener('click', () => {
-    drawer.classList.toggle('hidden');
-    if (!drawer.classList.contains('hidden')) {
-      unreadDot.classList.add('hidden');
-      scrollToBottom();
-      // 點擊聊天後自動跳轉對焦到輸入框
-      setTimeout(() => {
-        input.focus({ preventScroll: false });
-        input.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }, 60);
+    if (drawer.classList.contains('hidden')) {
+      openChatDrawer();
+    } else {
+      drawer.classList.add('hidden');
     }
   });
 
   btnClose.addEventListener('click', () => drawer.classList.add('hidden'));
+
+  // 點擊浮動氣泡內容直接展開聊天室
+  bubbleClickArea.addEventListener('click', () => openChatDrawer());
+
+  // 點擊氣泡右上角 X 手動關閉，避免遮蔽畫面
+  btnCloseBubble.addEventListener('click', (e) => {
+    e.stopPropagation();
+    bubble.classList.add('hidden');
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -34,7 +52,6 @@ export function initChat(showToast) {
     input.value = '';
     input.focus();
 
-    // 單人 AI 模式本地即時回覆
     if (aiGame.active) {
       appendChatMessage({
         id: 'local-' + Date.now(),
@@ -48,7 +65,7 @@ export function initChat(showToast) {
           sender_id: aiGame.aiProfile.id,
           content: '收到！專心出牌，看看誰先清空手牌吧 😎',
           created_at: new Date().toISOString()
-        }, false);
+        }, true);
       }, 600);
       return;
     }
@@ -60,7 +77,7 @@ export function initChat(showToast) {
         p_token: store.profile.secret_token,
         p_content: text
       });
-      appendChatMessage(savedMsg);
+      appendChatMessage(savedMsg, false);
       realtime.broadcastChat(savedMsg);
     } catch (err) {
       showToast('訊息發送失敗：' + err.message);
@@ -68,7 +85,7 @@ export function initChat(showToast) {
   });
 }
 
-function formatMessageTime(isoStr) {
+export function formatTimestamp(isoStr) {
   if (!isoStr) return '';
   const d = new Date(isoStr);
   if (isNaN(d.getTime())) return '';
@@ -82,9 +99,21 @@ function formatMessageTime(isoStr) {
 
 export function renderChatHistory(messages) {
   const list = document.getElementById('chat-messages');
+  const bubble = document.getElementById('chat-toast-bubble');
   list.innerHTML = '';
-  (messages || []).forEach((m) => appendChatMessage(m, false));
+  bubble.classList.add('hidden');
+
+  const msgs = messages || [];
+  msgs.forEach((m) => appendChatMessage(m, false));
   scrollToBottom();
+
+  // 進入房間時，若最後一則訊息是對手傳來的，自動顯示浮動氣泡提醒（玩家可隨時按 X 關閉）
+  if (msgs.length > 0) {
+    const lastMsg = msgs[msgs.length - 1];
+    if (lastMsg.sender_id !== store.profile.id) {
+      showChatBubble(lastMsg);
+    }
+  }
 }
 
 export function appendChatMessage(msg, notifyIfClosed = true) {
@@ -102,7 +131,7 @@ export function appendChatMessage(msg, notifyIfClosed = true) {
 
   const timeEl = document.createElement('div');
   timeEl.className = 'chat-time';
-  timeEl.textContent = formatMessageTime(msg.created_at || new Date().toISOString());
+  timeEl.textContent = formatTimestamp(msg.created_at || new Date().toISOString());
 
   wrap.appendChild(bubble);
   wrap.appendChild(timeEl);
@@ -112,7 +141,19 @@ export function appendChatMessage(msg, notifyIfClosed = true) {
   const drawer = document.getElementById('chat-drawer');
   if (notifyIfClosed && !isMine && drawer.classList.contains('hidden')) {
     document.getElementById('chat-unread-dot').classList.remove('hidden');
+    showChatBubble(msg);
   }
+}
+
+function showChatBubble(msg) {
+  const bubble = document.getElementById('chat-toast-bubble');
+  const sender = store.playersMap[msg.sender_id];
+  document.getElementById('chat-bubble-avatar').textContent = sender?.avatar_icon || '💬';
+  document.getElementById('chat-bubble-avatar').style.background = sender?.theme_color || 'var(--opp-theme-color)';
+  document.getElementById('chat-bubble-sender').textContent = sender?.display_name || '對手';
+  document.getElementById('chat-bubble-time').textContent = formatTimestamp(msg.created_at || new Date().toISOString());
+  document.getElementById('chat-bubble-text').textContent = msg.content;
+  bubble.classList.remove('hidden');
 }
 
 function scrollToBottom() {

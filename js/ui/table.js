@@ -3,10 +3,28 @@ import { rpc, triggerOpponentPush } from '../supabaseClient.js';
 import { createCardElement, formatPlayType } from '../core/cardRender.js';
 import { polling } from '../net/polling.js';
 import { aiGame } from '../core/ai.js';
+import { formatTimestamp } from './chat.js';
+
+let cachedMoves = [];
 
 export function initTable({ onBackLobby, onSwitchGame, showToast }) {
   document.getElementById('btn-back-lobby').addEventListener('click', onBackLobby);
   document.getElementById('btn-result-lobby').addEventListener('click', onBackLobby);
+
+  // 歷史紀錄彈窗控制
+  const historyModal = document.getElementById('history-modal');
+  const openHistory = () => {
+    renderHistoryList();
+    historyModal.classList.remove('hidden');
+  };
+  document.getElementById('btn-toggle-history').addEventListener('click', openHistory);
+  document.getElementById('btn-result-history').addEventListener('click', openHistory);
+  document.getElementById('btn-close-history').addEventListener('click', () => {
+    historyModal.classList.add('hidden');
+  });
+  historyModal.addEventListener('click', (e) => {
+    if (e.target === historyModal) historyModal.classList.add('hidden');
+  });
 
   // 複製邀請連結
   document.getElementById('btn-copy-invite').addEventListener('click', async () => {
@@ -176,6 +194,56 @@ export function initTable({ onBackLobby, onSwitchGame, showToast }) {
   });
 }
 
+function renderHistoryList() {
+  const container = document.getElementById('history-list');
+  container.innerHTML = '';
+
+  if (!cachedMoves || cachedMoves.length === 0) {
+    container.innerHTML = '<div class="empty-state">目前尚無出牌動作紀錄</div>';
+    return;
+  }
+
+  cachedMoves.forEach((m, idx) => {
+    const actor = store.playersMap[m.player_id];
+    const actorName = m.player_id === store.profile.id
+      ? `${actor?.display_name || '我'} (你)`
+      : (actor?.display_name || '對手');
+    const timeStr = formatTimestamp(m.created_at);
+
+    const item = document.createElement('div');
+    item.className = 'history-item';
+
+    let actionDesc = '';
+    if (m.action_type === 'start') {
+      actionDesc = `🎲 開局發牌完成，由 <strong>${actorName}</strong> 持最小牌先出`;
+    } else if (m.action_type === 'pass') {
+      actionDesc = `⏭️ <strong>${actorName}</strong> 選擇過牌 (Pass)`;
+    } else if (m.action_type === 'surrender') {
+      actionDesc = `🏳️ <strong>${actorName}</strong> 選擇投降結束牌局`;
+    } else if (m.action_type === 'play') {
+      actionDesc = `🃏 <strong>${actorName}</strong> 打出【${formatPlayType(m.play_type)}】`;
+    }
+
+    item.innerHTML = `
+      <div class="history-item-top">
+        <div class="history-action-tag"><span class="history-step">#${idx + 1}</span>${actionDesc}</div>
+        <span class="history-time">${timeStr}</span>
+      </div>
+    `;
+
+    if (m.action_type === 'play' && Array.isArray(m.cards) && m.cards.length > 0) {
+      const cardsRow = document.createElement('div');
+      cardsRow.className = 'cards-row mini-cards';
+      m.cards.forEach((c) => cardsRow.appendChild(createCardElement(c)));
+      item.appendChild(cardsRow);
+    }
+
+    container.appendChild(item);
+  });
+
+  container.scrollTop = container.scrollHeight;
+}
+
 export function applySnapshotToTable(snapshot) {
   const g = snapshot.game;
   store.gameState = g;
@@ -183,6 +251,13 @@ export function applySnapshotToTable(snapshot) {
   if (snapshot.my_cards) store.myCards = snapshot.my_cards;
   if (snapshot.player1) store.playersMap[snapshot.player1.id] = snapshot.player1;
   if (snapshot.player2) store.playersMap[snapshot.player2.id] = snapshot.player2;
+  if (Array.isArray(snapshot.moves)) cachedMoves = snapshot.moves;
+
+  // 若歷史紀錄視窗正開著，即時同步刷新
+  const historyModal = document.getElementById('history-modal');
+  if (historyModal && !historyModal.classList.contains('hidden')) {
+    renderHistoryList();
+  }
 
   const amP1 = g.player1_id === store.profile.id;
   const opp = amP1 ? snapshot.player2 : snapshot.player1;
@@ -242,9 +317,13 @@ export function applySnapshotToTable(snapshot) {
     const lastPlayInfo = document.getElementById('last-play-info');
     lastPlayedContainer.innerHTML = '';
 
+    // 找出最後一手實際出牌的精準時間
+    const lastPlayMove = [...cachedMoves].reverse().find((m) => m.action_type === 'play');
+    const playTimeStr = formatTimestamp(lastPlayMove?.created_at || g.updated_at);
+
     if (g.last_played_cards && g.last_played_cards.length > 0) {
       const lastPlayerName = store.playersMap[g.last_play_by]?.display_name || '玩家';
-      lastPlayInfo.textContent = `${lastPlayerName} 打出了【${formatPlayType(g.last_play_type)}】`;
+      lastPlayInfo.innerHTML = `${lastPlayerName} 打出了【${formatPlayType(g.last_play_type)}】<span class="play-time-tag">🕒 ${playTimeStr}</span>`;
       g.last_played_cards.forEach((c) => lastPlayedContainer.appendChild(createCardElement(c)));
     } else {
       lastPlayInfo.textContent = '首家開局，請打出包含手中最小牌的組合';
@@ -280,7 +359,7 @@ export function applySnapshotToTable(snapshot) {
       oppCards.forEach((c) => oppContainer.appendChild(createCardElement(c)));
     }
 
-    // 渲染海底 18 張未發出的牌
+    // 渲染剩餘未發牌堆
     const undealtCards = snapshot.undealt_cards || [];
     document.getElementById('reveal-undealt-count').textContent = undealtCards.length;
     const undealtContainer = document.getElementById('reveal-undealt-cards');
